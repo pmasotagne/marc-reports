@@ -1,0 +1,62 @@
+<div class="query-builder">
+  <p class="query-help">{{ 'm508' | appTranslate }}</p>
+  <ng-container *ngTemplateOutlet="groupView; context: { $implicit: root, depth: 0, path: '' }"></ng-container>
+</div>
+
+<ng-template #groupView let-group let-depth="depth" let-path="path">
+  <section class="query-group" [class.query-root]="depth === 0" [attr.aria-label]="'m434' | appTranslate">
+    <div class="group-toolbar">
+      <span class="group-title">{{ (depth === 0 ? 'm509' : 'm510') | appTranslate }} {{ path }}</span>
+      <div class="group-actions">
+        <button type="button" class="text-button" (click)="addCondition(group)">＋ {{ 'm514' | appTranslate }}</button>
+        <button type="button" class="text-button" [disabled]="depth >= maxDepth" (click)="addGroup(group, depth)" [title]="'m515' | appTranslate">＋ {{ 'm434' | appTranslate }}</button>
+      </div>
+    </div>
+    <div *ngIf="!group.children.length" class="empty-group">{{ 'm516' | appTranslate }}</div>
+    <div *ngFor="let node of group.children; let index = index; let first = first; let last = last" class="query-node">
+      <div *ngIf="!first" class="between-nodes">
+        <label class="individual-join">{{ 'm511' | appTranslate }}
+          <select [ngModel]="node.joinWith || group.operator" (ngModelChange)="setJoin(node, $event)" [ngModelOptions]="{standalone: true}">
+            <option value="AND">{{ 'm439' | appTranslate }}</option>
+            <option value="OR">{{ 'm440' | appTranslate }}</option>
+          </select>
+        </label>
+      </div>
+      <ng-container *ngIf="asGroup(node) as childGroup; else condition">
+        <div class="subgroup-actions">
+          <button type="button" class="icon-button" [disabled]="first" (click)="move(group, index, -1)" [title]="'m428' | appTranslate">↑</button>
+          <button type="button" class="icon-button" [disabled]="last" (click)="move(group, index, 1)" [title]="'m429' | appTranslate">↓</button>
+          <button type="button" class="text-button danger" (click)="remove(group, node)">{{ 'm060' | appTranslate }}</button>
+        </div>
+        <ng-container *ngTemplateOutlet="groupView; context: { $implicit: childGroup, depth: depth + 1, path: path ? path + '.' + (index + 1) : '' + (index + 1) }"></ng-container>
+      </ng-container>
+      <ng-template #condition>
+        <div *ngIf="filterFor(node) as filter" class="condition" [class.condition-disabled]="!filter.enabled">
+          <div class="condition-main">
+            <label class="enabled-switch"><input type="checkbox" [(ngModel)]="filter.enabled" [ngModelOptions]="{standalone: true}"> {{ 'm435' | appTranslate }}</label>
+            <label class="field-tag">{{ 'm499' | appTranslate }}<input type="text" maxlength="3" [(ngModel)]="filter.tag" (ngModelChange)="tagChanged(filter)" [ngModelOptions]="{standalone: true}" placeholder="856"></label>
+            <label class="field-subfields">{{ 'm427' | appTranslate }}<input type="text" [(ngModel)]="filter.subfields" [ngModelOptions]="{standalone: true}" placeholder="u$z" [disabled]="control(filter)"></label>
+            <label class="field-operator">{{ 'm436' | appTranslate }}<select [(ngModel)]="filter.operator" [ngModelOptions]="{standalone: true}"><option *ngFor="let operator of operators" [ngValue]="operator.value">{{ operator.label | appTranslate }}</option></select></label>
+            <label class="field-value">{{ 'm437' | appTranslate }}<input type="text" [(ngModel)]="filter.value" [ngModelOptions]="{standalone: true}" [disabled]="!needsValue(filter.operator)" [placeholder]="'m068' | appTranslate"></label>
+            <div class="condition-actions">
+              <button type="button" class="icon-button" [disabled]="first" (click)="move(group, index, -1)" [title]="'m428' | appTranslate">↑</button>
+              <button type="button" class="icon-button" [disabled]="last" (click)="move(group, index, 1)" [title]="'m429' | appTranslate">↓</button>
+              <button type="button" class="text-button" (click)="duplicateCondition(group, filter)" [title]="'m449' | appTranslate">⧉</button>
+              <button type="button" class="icon-button danger" (click)="remove(group, node)" [title]="'m430' | appTranslate">✕</button>
+            </div>
+          </div>
+          <button type="button" class="advanced-toggle" (click)="toggleAdvanced(filter.id)" [attr.aria-expanded]="advanced.has(filter.id)">{{ (advanced.has(filter.id) ? 'm517' : 'm518') | appTranslate }}</button>
+          <div *ngIf="advanced.has(filter.id)" class="condition-advanced">
+            <label class="move-target">{{ 'm519' | appTranslate }}<select [ngModel]="group.id" (ngModelChange)="moveCondition(group, filter, $event)" [ngModelOptions]="{standalone: true}"><option *ngFor="let target of groupDestinations; trackBy: trackGroup" [value]="target.group.id">{{ (target.path ? 'm434' : 'm509') | appTranslate }} {{ target.path }}</option></select></label>
+            <label>{{ 'm103' | appTranslate }}<input type="text" maxlength="2" [(ngModel)]="filter.indicators" [ngModelOptions]="{standalone: true}" placeholder="41" [disabled]="control(filter)"></label>
+            <label>{{ 'm064' | appTranslate }}<select [(ngModel)]="filter.matchMode" [ngModelOptions]="{standalone: true}"><option value="any">{{ 'm065' | appTranslate }}</option><option value="all">{{ 'm066' | appTranslate }}</option><option value="joined">{{ 'm067' | appTranslate }}</option></select></label>
+            <label>{{ 'm501' | appTranslate }}<input type="number" min="1" [(ngModel)]="filter.repeatMin" [ngModelOptions]="{standalone: true}" placeholder=">=N"></label>
+            <label>{{ 'm441' | appTranslate }}<input type="number" min="0" [(ngModel)]="filter.start" [ngModelOptions]="{standalone: true}" [disabled]="!control(filter)"></label>
+            <label>{{ 'm442' | appTranslate }}<input type="number" min="0" [(ngModel)]="filter.end" [ngModelOptions]="{standalone: true}" [disabled]="!control(filter)"></label>
+          </div>
+          <div *ngIf="validationMessage(filter)" class="validation-error" role="status">{{ validationMessage(filter) }}</div>
+        </div>
+      </ng-template>
+    </div>
+  </section>
+</ng-template>

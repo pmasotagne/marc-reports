@@ -1,0 +1,56 @@
+{
+   "id": "pmasotagne/informes",
+   "title": "MARC Reports",
+   "subtitle": [
+      {
+         "lang": "ca",
+         "text": "Explora, analitza i exporta les dades MARC dels conjunts d’Alma."
+      },
+      {
+         "lang": "es",
+         "text": "Explora, analiza y exporta los datos MARC de los conjuntos de Alma."
+      },
+      {
+         "lang": "en",
+         "text": "Explore, analyse and export MARC data from Alma sets."
+      }
+   ],
+   "author": "Pau Masot Agné",
+   "description": [
+      {
+         "lang": "ca",
+         "text": "MARC Reports permet explorar i generar informes personalitzats a partir de les dades MARC dels conjunts d’Alma. Selecciona etiquetes i subcamps, aplica filtres, compara valors i consulta la cobertura dels camps. Compatible amb registres bibliogràfics, holdings i autoritats, amb exportació CSV, TSV o TXT i enviament per SFTP."
+      },
+      {
+         "lang": "es",
+         "text": "MARC Reports permite explorar y generar informes personalizados a partir de los datos MARC de los conjuntos de Alma. Selecciona etiquetas y subcampos, aplica filtros, compara valores y consulta la cobertura de los campos. Compatible con registros bibliográficos, holdings y autoridades, con exportación CSV, TSV o TXT y envío por SFTP."
+      },
+      {
+         "lang": "en",
+         "text": "MARC Reports lets you explore and generate custom reports from the MARC data in Alma sets. Select tags and subfields, apply filters, compare values and inspect field coverage. Supports bibliographic, holdings and authority records, with CSV, TSV or TXT export and SFTP delivery."
+      }
+   ],
+   "license": "https://raw.githubusercontent.com/pmasotagne/marc-reports/main/LICENSE",
+   "contentSecurity": {
+      "sandbox": {
+         "modals": true,
+         "downloads": true
+      },
+      "connectSrc": [
+         "https://*"
+      ]
+   },
+   "pages": {
+      "help": "https://github.com/pmasotagne/marc-reports/blob/main/README.md",
+      "config": "/#/config"
+   },
+   "icon": {
+      "type": "url",
+      "value": "/assets/logo.png"
+   },
+   "fullscreen": {
+      "allow": true,
+      "open": true
+   },
+   "entities": []
+}

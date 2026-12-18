@@ -1,0 +1,407 @@
+<div class="config-page">
+
+  <!-- Point 2: Top bar with a back button -->
+  <div class="config-topbar">
+    <button class="btn btn-ghost btn-sm btn-back" (click)="goBack()">
+      {{ 'm209' | appTranslate }}</button>
+    <h1 class="config-page-title">{{ 'm210' | appTranslate }}</h1>
+  </div>
+
+  <p *ngIf="configLoading" role="status">{{ 'm634' | appTranslate }}</p>
+  <div class="config-tabs" role="tablist">
+    <button type="button" class="config-tab" [disabled]="templateSaving || saving" [class.active]="activeTab === 'templates'" (click)="activeTab = 'templates'">{{ 'm211' | appTranslate }}</button>
+    <button *ngIf="isAdmin" type="button" class="config-tab" [disabled]="templateSaving || saving" [class.active]="activeTab === 'sftp'" (click)="activeTab = 'sftp'">SFTP</button>
+  </div>
+
+  <section class="card" *ngIf="activeTab === 'sftp' && isAdmin && !configLoading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <svg class="sftp-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M8 17H6a4 4 0 0 1-.7-7.94A7 7 0 0 1 19 8a4.5 4.5 0 0 1-1 9h-2"/><path d="M12 21V11m-4 4 4-4 4 4"/>
+        </svg>
+        <h2 class="card-title">{{ 'm212' | appTranslate }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="info-banner">
+        {{ 'm213' | appTranslate }}</div>
+      <p class="help-text">{{ 'm629' | appTranslate }}</p>
+
+      <form (ngSubmit)="saveConfig()" novalidate>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">{{ 'm214' | appTranslate }}<span class="required">*</span></label>
+            <input type="text" class="input-text" [(ngModel)]="form.sftpHost" name="sftpHost"
+              placeholder="sftp-eu.exlibrisgroup.com" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="form-group form-group-sm">
+            <label class="form-label">{{ 'm416' | appTranslate }}</label>
+            <input type="number" class="input-text" [(ngModel)]="form.sftpPort" name="sftpPort" min="1" max="65535">
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">{{ 'm417' | appTranslate }}<span class="required">*</span></label>
+            <input type="text" class="input-text" [(ngModel)]="form.sftpUsername" name="sftpUsername"
+              placeholder="nom_usuari_sftp" spellcheck="false" autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ 'm418' | appTranslate }}</label>
+            <input type="password" class="input-text" [(ngModel)]="form.sftpPassword" name="sftpPassword"
+              [placeholder]="'m215' | appTranslate" autocomplete="current-password">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="label-row">
+            <label class="form-label">{{ 'm216' | appTranslate }}</label>
+            <button type="button" class="btn-text" (click)="showPrivateKey = !showPrivateKey">
+              {{ showPrivateKey ? t('m190') : t('m191') }}
+            </button>
+          </div>
+          <textarea class="input-textarea input-mono" rows="4"
+            [(ngModel)]="form.sftpPrivateKey" name="sftpPrivateKey"
+            [class.blurred]="!showPrivateKey && form.sftpPrivateKey"
+            [placeholder]="'m217' | appTranslate"
+            spellcheck="false"></textarea>
+          <span class="help-text">{{ 'm218' | appTranslate }}</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ 'm219' | appTranslate }}</label>
+          <input type="text" class="input-text" [(ngModel)]="form.sftpPath" name="sftpPath"
+            placeholder="/alma/informes" spellcheck="false">
+          <span class="help-text">{{ 'm220' | appTranslate }}</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ 'm222' | appTranslate }}<span class="required">*</span></label>
+          <input type="text" class="input-text" [(ngModel)]="form.sftpBackendUrl" name="sftpBackendUrl"
+            [placeholder]="'m222' | appTranslate" spellcheck="false">
+          <span class="help-text">
+            {{ 'm223' | appTranslate }}
+          </span>
+          <span class="help-text">
+            {{ 'm570' | appTranslate }}
+            <a href="https://github.com/pmasotagne/marc-reports/blob/main/server/sftp-backend.php" target="_blank" rel="noopener noreferrer"><code>server/sftp-backend.php</code></a>.
+          </span>
+          <div class="endpoint-preview" *ngIf="form.sftpBackendUrl">
+            <span>{{ 'm419' | appTranslate }} <code>sftp-backend.php?route=test</code></span>
+            <span>{{ 'm420' | appTranslate }} <code>sftp-backend.php?route=list</code></span>
+            <span>{{ 'm421' | appTranslate }} <code>sftp-backend.php?route=health</code></span>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" (click)="testConnection()" [disabled]="testing">
+            <span *ngIf="testing" class="spinner spinner-dark"></span>
+            <svg *ngIf="!testing" class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0V8Zm6 9v4"/>
+            </svg>
+            {{ testing ? t('m494') : t('m226') }}
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving">
+            <svg *ngIf="saveOk" class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="m5 12 4 4L19 6"/>
+            </svg>
+            <svg *ngIf="!saveOk" class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/>
+            </svg>
+            {{ 'm422' | appTranslate }}</button>
+          <button type="button" class="btn btn-ghost" *ngIf="hasTestPassed()"
+            (click)="listRemoteFiles()" [disabled]="listing">
+            <span *ngIf="listing" class="spinner spinner-dark"></span>
+            <span *ngIf="!listing">📂</span>
+            {{ listing ? t('m495') : t('m227') }}
+          </button>
+        </div>
+      </form>
+
+      <div *ngIf="testVisible" class="test-result" [class.test-ok]="testOk" [class.test-error]="!testOk">
+        <pre class="test-output">{{ testResult }}</pre>
+      </div>
+
+      <div *ngIf="showRemoteFiles" class="remote-files">
+        <h3 class="remote-files-title">{{ 'm228' | appTranslate }}</h3>
+        <p class="dir-label" *ngIf="remoteDirectory">
+          <code>{{ remoteDirectory }}</code> {{ 'm195' | appTranslate: { p0: (remoteFiles.length) } }}</p>
+        <table class="files-table" *ngIf="remoteFiles.length > 0">
+          <thead><tr><th>{{ 'm423' | appTranslate }}</th><th>{{ 'm424' | appTranslate }}</th><th>{{ 'm425' | appTranslate }}</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let f of remoteFiles">
+              <td class="mono">{{ f.name }}</td>
+              <td>{{ f.size / 1024 | number:'1.1-1':i18n.locale }} KB</td>
+              <td>{{ f.modified ? (f.modified | date:t('m196')) : '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div *ngIf="remoteFiles.length === 0" class="empty-msg">{{ 'm229' | appTranslate }}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" *ngIf="activeTab === 'templates' && !configLoading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="step-pill">★</span>
+        <h2 class="card-title">{{ 'm211' | appTranslate }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="scope-selector" role="group" [attr.aria-label]="t('m622')">
+        <button type="button" class="btn btn-ghost" [disabled]="templateSaving" [class.scope-selected]="templateScope === 'institution'" [attr.aria-pressed]="templateScope === 'institution'" (click)="selectTemplateScope('institution')">{{ 'm623' | appTranslate }}</button>
+        <button type="button" class="btn btn-ghost" [disabled]="templateSaving" [class.scope-selected]="templateScope === 'personal'" [attr.aria-pressed]="templateScope === 'personal'" (click)="selectTemplateScope('personal')">{{ 'm624' | appTranslate }}</button>
+      </div>
+      <p class="info-banner">{{ (templateScope === 'institution' ? 'm625' : 'm626') | appTranslate }}</p>
+
+      <div class="type-cards" role="group" [attr.aria-label]="'m231' | appTranslate">
+        <button type="button" class="type-card" [disabled]="templateSaving" [class.selected]="templateContentType === 'BIB'" [attr.aria-pressed]="templateContentType === 'BIB'" (click)="selectTemplateType('BIB')">
+          <svg class="type-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Z"/><path d="M12 5v15"/>
+          </svg>
+          <div class="type-card-text"><strong>{{ 'm015' | appTranslate }}</strong><span>{{ 'm549' | appTranslate }}</span><small>{{ 'm560' | appTranslate: {p0: templateCount('BIB')} }}</small></div>
+        </button>
+        <button type="button" class="type-card" [disabled]="templateSaving" [class.selected]="templateContentType === 'IEP'" [attr.aria-pressed]="templateContentType === 'IEP'" (click)="selectTemplateType('IEP')">
+          <svg class="type-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="m12 2 10 5v10l-10 5-10-5V7l10-5Z"/><path d="m2 7 10 5 10-5M12 12v10M7 4.5l10 5"/>
+          </svg>
+          <div class="type-card-text"><strong>{{ 'm016' | appTranslate }}</strong><span>{{ 'm550' | appTranslate }}</span><small>{{ 'm560' | appTranslate: {p0: templateCount('IEP')} }}</small></div>
+        </button>
+        <button type="button" class="type-card" [disabled]="templateSaving" [class.selected]="templateContentType === 'AUTH'" [attr.aria-pressed]="templateContentType === 'AUTH'" (click)="selectTemplateType('AUTH')">
+          <svg class="type-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+          </svg>
+          <div class="type-card-text"><strong>{{ 'm017' | appTranslate }}</strong><span>{{ 'm551' | appTranslate }}</span><small>{{ 'm560' | appTranslate: {p0: templateCount('AUTH')} }}</small></div>
+        </button>
+      </div>
+      <p class="help-text">{{ 'm556' | appTranslate }}</p>
+      <h3 *ngIf="canManageTemplates">{{ 'm555' | appTranslate }}</h3>
+      <form *ngIf="canManageTemplates" (ngSubmit)="saveTemplate()" novalidate class="template-form">
+        <fieldset class="template-controls" [disabled]="templateSaving">
+        <div class="form-group">
+          <label class="form-label">{{ 'm233' | appTranslate }}<span class="required">*</span></label>
+          <input type="text" class="input-text" [(ngModel)]="templateForm.title" name="templateTitle"
+            [placeholder]="'m234' | appTranslate" maxlength="60">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ 'm235' | appTranslate }}</label>
+          <textarea class="input-textarea" rows="2" [(ngModel)]="templateForm.description" name="templateDescription"
+            [placeholder]="'m236' | appTranslate" maxlength="240"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">{{ 'm237' | appTranslate }}<span class="required">*</span></label>
+          <div class="template-fields-table">
+            <div class="template-fields-head">
+              <span class="col-order">{{ 'm426' | appTranslate }}</span>
+              <span class="col-tag">{{ 'm499' | appTranslate }}</span>
+              <span class="col-subs">{{ 'm427' | appTranslate }}</span>
+              <span class="col-acts"></span>
+            </div>
+            <ng-container *ngFor="let row of templateRows; let i = index; let first = first; let last = last">
+              <div class="template-fields-row"
+                [class.row-invalid]="isTemplateTagInvalid(row.tag)"
+                [class.row-warning]="templateRowMessage(i) && !isTemplateTagInvalid(row.tag)">
+                <span class="row-order">{{ i + 1 }}</span>
+                <input type="text" class="input-tag" [(ngModel)]="row.tag"
+                  [name]="'templateTag' + i"
+                  placeholder="245" maxlength="3"
+                  [class.input-error]="isTemplateTagInvalid(row.tag)">
+                <input type="text" class="input-subs" [(ngModel)]="row.subfields"
+                  [name]="'templateSubfields' + i"
+                  [placeholder]="'m032' | appTranslate">
+                <div class="row-actions">
+                  <button type="button" class="btn-icon-sm" (click)="moveTemplateRow(i, -1)" [disabled]="first" [title]="'m428' | appTranslate">▲</button>
+                  <button type="button" class="btn-icon-sm" (click)="moveTemplateRow(i, 1)" [disabled]="last" [title]="'m429' | appTranslate">▼</button>
+                  <button type="button" class="btn-icon-sm btn-del" (click)="removeTemplateRow(i)"
+                    [disabled]="templateRows.length === 1" [title]="'m430' | appTranslate">✕</button>
+                </div>
+              </div>
+              <div *ngIf="templateRowMessage(i)" class="field-row-message">{{ templateRowMessage(i) }}</div>
+            </ng-container>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm btn-add-row" (click)="addTemplateRow()">
+            {{ 'm033' | appTranslate }}</button>
+          <span class="help-text">
+            {{ 'm238' | appTranslate }} <code>001</code>, <code>008</code> {{ 'm431' | appTranslate }} <code>00?</code>.
+          </span>
+          <p class="help-text">{{ 'm564' | appTranslate }}</p>
+          <div *ngIf="templateExcludedFields.length" class="help-text">
+            {{ 'm594' | appTranslate }} <code>{{ templateExcludedFields.join(', ') }}</code>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="templateExcludedFields = []">{{ 'm583' | appTranslate }}</button>
+          </div>
+        </div>
+
+        <div class="form-group template-feature-block">
+          <div class="section-inline-header">
+            <label class="form-label">{{ 'm239' | appTranslate }}</label>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="showTemplateCalculatedHelp = !showTemplateCalculatedHelp">
+              {{ showTemplateCalculatedHelp ? t('m036') : t('m037') }}
+            </button>
+          </div>
+
+          <div *ngIf="showTemplateCalculatedHelp" class="inline-help">
+            <div><strong>{{ 'm038' | appTranslate }}</strong> <code>245a</code>, <code>245$a</code>, <code>024$2</code> {{ 'm431' | appTranslate }} <code>008[7-10]</code>.</div>
+            <div><strong>{{ 'm432' | appTranslate }}</strong> <code>100a or 110a</code>, <code>245a + " " + 245b</code>.</div>
+          </div>
+
+          <div class="template-calc-table" *ngIf="templateCalculatedColumns.length > 0">
+            <div class="template-calc-head">
+              <span>{{ 'm426' | appTranslate }}</span>
+              <span>{{ 'm433' | appTranslate }}</span>
+              <span>{{ 'm044' | appTranslate }}</span>
+              <span></span>
+            </div>
+            <ng-container *ngFor="let col of templateCalculatedColumns; let i = index; let first = first; let last = last">
+              <div class="template-calc-row" [class.row-warning]="templateCalculatedColumnMessage(i)">
+                <span class="row-order">{{ i + 1 }}</span>
+                <input type="text" class="input-text" [(ngModel)]="col.label"
+                  [name]="'templateCalcLabel' + i" [placeholder]="'m045' | appTranslate">
+                <input type="text" class="input-text input-mono" [(ngModel)]="col.expression"
+                  [name]="'templateCalcExpression' + i" placeholder="100a or 110a">
+                <div class="row-actions">
+                  <button type="button" class="btn-icon-sm" (click)="moveTemplateCalculatedColumn(i, -1)" [disabled]="first" [title]="'m428' | appTranslate">▲</button>
+                  <button type="button" class="btn-icon-sm" (click)="moveTemplateCalculatedColumn(i, 1)" [disabled]="last" [title]="'m429' | appTranslate">▼</button>
+                  <button type="button" class="btn-icon-sm btn-del" (click)="removeTemplateCalculatedColumn(i)" [title]="'m430' | appTranslate">✕</button>
+                </div>
+              </div>
+              <div *ngIf="templateCalculatedColumnMessage(i)" class="field-row-message template-calc-message">
+                {{ templateCalculatedColumnMessage(i) }}
+              </div>
+            </ng-container>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm btn-add-row" (click)="addTemplateCalculatedColumn()">
+            {{ 'm048' | appTranslate }}</button>
+        </div>
+
+        <div class="form-group template-feature-block">
+          <div class="section-inline-header">
+            <label class="form-label">{{ 'm240' | appTranslate }}</label>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="showTemplateFilterHelp = !showTemplateFilterHelp">
+              {{ showTemplateFilterHelp ? t('m036') : t('m037') }}
+            </button>
+          </div>
+
+          <div *ngIf="showTemplateFilterHelp" class="inline-help">
+            <div>{{ 'm241' | appTranslate }}</div>
+            <div>{{ 'm052' | appTranslate }} <code>41</code> {{ 'm053' | appTranslate }} <code>#</code> {{ 'm431' | appTranslate }} <code>_</code>.</div>
+          </div>
+
+          <app-filter-builder [(filters)]="templateFilters" [(tree)]="templateFilterTree" [rootJoin]="templateOptions.filterGroupsJoin || 'AND'" [validationMessage]="filterValidation"></app-filter-builder>
+        </div>
+
+        <details class="template-output-options">
+          <summary>{{ 'm242' | appTranslate }}</summary>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="showTemplateAnalysisHelp = !showTemplateAnalysisHelp">{{ 'm504' | appTranslate }}</button>
+          <div class="inline-help" *ngIf="showTemplateAnalysisHelp">
+            <p>{{ 'm553' | appTranslate }}</p><p>{{ 'm075' | appTranslate }}</p><p>{{ 'm077' | appTranslate }}</p><p>{{ 'm079' | appTranslate }}</p><p>{{ 'm080' | appTranslate }}</p><p>{{ 'm081' | appTranslate }}</p>
+          </div>
+          <div class="form-row-2">
+            <label class="form-group">{{ 'm443' | appTranslate }}<select class="input-text" [(ngModel)]="templateOptions.outputFormat" name="templateOutputFormat"><option value="csv">CSV</option><option value="tsv">TSV</option><option value="txt">TXT</option></select></label>
+            <div class="form-group">
+              <label class="form-label" for="template-max-rows">{{ 'm243' | appTranslate }}</label>
+              <input id="template-max-rows" class="input-text" type="number" min="10" max="20000" step="1" required [(ngModel)]="templateOptions.maxRowsPerFile" name="templateMaxRows"
+                [class.input-error]="!!templateBatchSizeError" [attr.aria-invalid]="!!templateBatchSizeError"
+                [attr.aria-describedby]="templateBatchSizeError ? 'template-row-limit-help template-row-limit-error' : 'template-row-limit-help'">
+              <span id="template-row-limit-help" class="help-text">{{ 'm601' | appTranslate }}</span>
+              <span *ngIf="templateBatchSizeError" id="template-row-limit-error" class="row-limit-error" role="alert">{{ templateBatchSizeError }}</span>
+            </div>
+            <label class="form-group">{{ 'm244' | appTranslate }}<input class="input-text" [(ngModel)]="templateOptions.subfieldSep" name="templateSubSep"></label>
+            <label class="form-group">{{ 'm245' | appTranslate }}<input class="input-text" [(ngModel)]="templateOptions.multiSep" name="templateMultiSep"></label>
+            <label class="form-group">{{ 'm094' | appTranslate }}<select class="input-text" [(ngModel)]="templateOptions.holdingsMode" name="templateHoldings"><option value="members">{{ 'm095' | appTranslate }}</option><option value="all">{{ 'm096' | appTranslate }}</option></select></label>
+            <label class="form-group">{{ 'm082' | appTranslate }}<select class="input-text" [(ngModel)]="templateOptions.reportMode" name="templateMode"><option value="rows">{{ 'm083' | appTranslate }}</option><option value="unique">{{ 'm084' | appTranslate }}</option><option value="frequency">{{ 'm085' | appTranslate }}</option><option value="duplicates">{{ 'm446' | appTranslate }}</option></select></label>
+            <label class="form-group" *ngIf="templateOptions.reportMode !== 'rows'">{{ 'm246' | appTranslate }}<select class="input-text" [(ngModel)]="templateOptions.analysisColumn" (ngModelChange)="templateOptions.analysisField = templateAnalysisHeaders[$event]" name="templateAnalysisColumn"><option *ngFor="let label of templateAnalysisHeaders; let i = index" [ngValue]="i">{{ label }}</option></select></label>
+          </div>
+          <div class="template-checkboxes">
+            <label><input type="checkbox" [(ngModel)]="templateOptions.includeLeader" name="templateLeader"> LEADER</label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.includeNetworkZoneId" name="templateNz"> NZ_MMS_ID</label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.includeIndicators" name="templateIndicators"> {{ 'm447' | appTranslate }}</label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.includeStats" name="templateStats"> {{ 'm247' | appTranslate }}</label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.skipEmptyRows" name="templateSkip"> {{ 'm248' | appTranslate }}</label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.comparisonEnabled" name="templateComparison"> {{ 'm249' | appTranslate }}</label>
+          </div>
+          <div class="form-row-2" *ngIf="templateOptions.comparisonEnabled">
+            <label class="form-group">{{ 'm090' | appTranslate }}<input class="input-text" [(ngModel)]="templateOptions.comparisonLeft" name="templateComparisonLeft" placeholder="008[7-10]"></label>
+            <label class="form-group">{{ 'm091' | appTranslate }}<input class="input-text" [(ngModel)]="templateOptions.comparisonRight" name="templateComparisonRight" placeholder="264c"></label>
+            <label><input type="checkbox" [(ngModel)]="templateOptions.differencesOnly" name="templateDifferences"> {{ 'm250' | appTranslate }}</label>
+          </div>
+        </details>
+
+        <p *ngIf="templateBatchSizeError" class="row-limit-error" role="alert">{{ templateBatchSizeError }}</p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="!!templateBatchSizeError">
+            {{ templateSaveOk ? t('m251') : (editingTemplateId ? t('m252') : t('m253')) }}
+          </button>
+          <button type="button" class="btn btn-ghost" *ngIf="editingTemplateId" (click)="cancelTemplateEdit()">
+            {{ 'm254' | appTranslate }}</button>
+        </div>
+        </fieldset>
+      </form>
+
+      <div class="templates-list">
+        <div class="templates-list-header">
+          <h3 class="remote-files-title">{{ 'm255' | appTranslate }}</h3>
+          <div class="templates-header-actions">
+            <span class="dir-label">{{ 'm448' | appTranslate: { p0: (visibleTemplates.length), p1: (visibleTemplates.length !== 1 ? 'es' : '') } }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="exportTemplates()" [disabled]="visibleTemplates.length === 0">
+              {{ 'm256' | appTranslate }}</button>
+            <label *ngIf="canManageTemplates" class="btn btn-ghost btn-sm btn-file">
+              {{ 'm257' | appTranslate }}<input type="file" accept="application/json,.json" (change)="importTemplates($event)">
+            </label>
+          </div>
+        </div>
+
+        <div *ngIf="!visibleTemplates.length" class="empty-msg">{{ 'm260' | appTranslate }}</div>
+
+        <div *ngFor="let template of visibleTemplates" class="template-item">
+          <div class="template-item-main">
+            <div class="template-title">{{ templateTitle(template) }}</div>
+            <div *ngIf="templateDescription(template)" class="template-description">{{ templateDescription(template) }}</div>
+            <div class="template-meta">
+              <span class="template-type-badge">{{ templateTypeLabels(template) }}</span>
+              {{ 'm262' | appTranslate: { p0: (templateFieldCount(template)), p1: (templateFieldCount(template) !== 1 ? 's' : ''), p2: (templateSummary(template)) } }}</div>
+          </div>
+          <div class="template-actions">
+            <button *ngIf="templateScope === 'institution'" type="button" class="btn btn-ghost btn-sm" (click)="copyToPersonal(template)">{{ 'm630' | appTranslate }}</button>
+            <button *ngIf="canManageTemplates" type="button" class="btn btn-ghost btn-sm" (click)="duplicateTemplate(template)">{{ 'm449' | appTranslate }}</button>
+            <button *ngIf="canManageTemplates" type="button" class="btn btn-ghost btn-sm" (click)="editTemplate(template)">{{ 'm450' | appTranslate }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="exportTemplate(template)">{{ 'm451' | appTranslate }}</button>
+            <button *ngIf="canManageTemplates" type="button" class="btn btn-danger btn-sm" (click)="deleteTemplate(template)">{{ 'm452' | appTranslate }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" *ngIf="activeTab === 'sftp' && isAdmin && !configLoading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="step-pill">ℹ</span>
+        <h2 class="card-title">{{ 'm263' | appTranslate }}</h2>
+      </div>
+    </div>
+    <div class="card-body info-body">
+      <p>{{ 'm264' | appTranslate }}</p>
+      <p>{{ 'm265' | appTranslate }} <code>sftp-backend.php</code>.</p>
+      <ol class="info-steps">
+        <li>{{ 'm267' | appTranslate }}</li>
+        <li>{{ 'm268' | appTranslate }}</li>
+        <li>{{ 'm269' | appTranslate }}</li>
+        <li>{{ 'm271' | appTranslate }}</li>
+      </ol>
+      <div class="endpoint-box">
+        <div class="endpoint-title">{{ 'm502' | appTranslate }}</div>
+        <code>POST sftp-backend.php?route=test</code> {{ 'm274' | appTranslate }}<br>
+        <code>POST sftp-backend.php?route=list</code> {{ 'm275' | appTranslate }}<br>
+        <code>GET sftp-backend.php?route=health</code> {{ 'm276' | appTranslate }}</div>
+    </div>
+  </section>
+
+  <!-- Back button in the footer -->
+  <div class="config-footer">
+    <button class="btn btn-primary" (click)="goBack()">{{ 'm209' | appTranslate }}</button>
+  </div>
+
+</div>

@@ -1,0 +1,8 @@
+{
+   "title": "MARC Reports",
+   "subtitle": "Explora, analitza i exporta les dades MARC dels conjunts d’Alma.",
+   "author": "Pau Masot Agné",
+   "env": "https://eu04.alma.exlibrisgroup.com/mng/login?institute=34CSUC_INSTB",
+   "port": 4200,
+   "name": "marc-reports"
+}

@@ -1,0 +1,796 @@
+<div class="informes-app">
+  <nav class="workflow-nav" [attr.aria-label]="'m001' | appTranslate">
+    <button type="button" [class.active]="workflowStep === 'set'" (click)="workflowStep = 'set'; choosingSet = true" [disabled]="busy">{{ 'm002' | appTranslate }}</button>
+    <button type="button" [class.active]="workflowStep === 'report'" (click)="workflowStep = 'report'" [disabled]="busy || !selectedSet">{{ 'm003' | appTranslate }}</button>
+    <button type="button" [class.active]="workflowStep === 'results'" (click)="workflowStep = 'results'" [disabled]="!generating && !generationSummary && !generatedFiles.length">{{ 'm004' | appTranslate }}</button>
+  </nav>
+  <div class="context-bar" *ngIf="selectedSet">{{ 'm005' | appTranslate: { p0: (selectedSet.name), p1: (getContentTypeLabel(selectedSet.contentType)), p2: (totalMembers | number:'1.0-0':i18n.locale) } }}</div>
+
+  <!-- ══ STEP 1: Set selection ══ -->
+  <section class="card" *ngIf="workflowStep === 'set'">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="step-pill">1</span>
+        <h2 class="card-title">{{ selectedSet && !choosingSet ? t('m006') : t('m007') }}</h2>
+      </div>
+      <div class="card-header-actions">
+        <button *ngIf="selectedSet && !choosingSet" class="btn btn-ghost btn-sm" type="button"
+          (click)="choosingSet = true" [disabled]="busy">
+          {{ 'm008' | appTranslate }}</button>
+        <button class="btn btn-ghost btn-sm" (click)="loadSets()" [disabled]="loading || busy">
+          <span *ngIf="loading" class="spinner spinner-sm"></span>{{ 'm009' | appTranslate }}</button>
+      </div>
+    </div>
+    <div class="card-body">
+
+      <ng-container *ngIf="selectedSet && !choosingSet; else setPicker">
+        <div class="selected-set-summary">
+          <div class="selected-set-main">
+            <div class="selected-set-name">{{ selectedSet.name || selectedSet.id }}</div>
+            <div class="selected-set-meta">
+              <span class="meta-id">{{ selectedSet.id }}</span>
+              <span class="meta-sep">·</span>
+              <span>{{ selectedSet.type === 'ITEMIZED' ? t('m010') : selectedSet.type === 'LOGICAL' ? t('m011') : selectedSet.type }}</span>
+              <span class="meta-sep">·</span>
+              <strong>{{ totalMembers | number:'1.0-0':i18n.locale }}</strong> {{ 'm454' | appTranslate }}<ng-container *ngIf="selectedSet.description">
+                <span class="meta-sep">·</span>
+                <span class="meta-desc">{{ selectedSet.description }}</span>
+              </ng-container>
+            </div>
+          </div>
+          <span class="badge" [ngClass]="'badge-ct-' + (CONTENT_TYPES[selectedSet.contentType]?.badge || 'bib')">
+            {{ (CONTENT_TYPES[selectedSet.contentType]?.label || selectedSet.contentType) | appTranslate }}
+          </span>
+        </div>
+      </ng-container>
+
+      <ng-template #setPicker>
+        <div class="filter-row">
+          <div class="search-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+            </svg>
+            <input type="search" class="input-search" [placeholder]="'m012' | appTranslate"
+              [(ngModel)]="searchQuery" (ngModelChange)="applyFilters()">
+          </div>
+          <select class="input-select" [(ngModel)]="typeFilter" (change)="applyFilters()">
+            <option value="">{{ 'm013' | appTranslate }}</option>
+            <option value="ITEMIZED">{{ 'm010' | appTranslate }}</option>
+            <option value="LOGICAL">{{ 'm011' | appTranslate }}</option>
+          </select>
+          <select class="input-select" [(ngModel)]="contentFilter" (change)="applyFilters()">
+            <option value="">{{ 'm014' | appTranslate }}</option>
+            <option value="BIB">{{ 'm015' | appTranslate }}</option>
+            <option value="IEP">{{ 'm016' | appTranslate }}</option>
+            <option value="AUTH">{{ 'm017' | appTranslate }}</option>
+          </select>
+        </div>
+
+        <div class="filter-summary" *ngIf="!loading">
+          {{ 'm455' | appTranslate: { p0: (filteredSets.length | number:'1.0-0':i18n.locale) } }}<span *ngIf="filteredSets.length !== sets.length"> {{ 'm018' | appTranslate: { p0: (sets.length | number:'1.0-0':i18n.locale) } }}</span>
+        </div>
+
+        <div class="list-container">
+          <div *ngIf="loading" class="loading"><span class="spinner"></span> {{ 'm019' | appTranslate }}</div>
+          <ng-container *ngIf="!loading">
+            <div *ngIf="pageItems.length === 0" class="empty-msg">
+              <span *ngIf="sets.length === 0">{{ 'm020' | appTranslate }}</span>
+              <span *ngIf="sets.length > 0">{{ 'm021' | appTranslate }}</span>
+            </div>
+            <div *ngFor="let s of pageItems"
+              class="list-item"
+              [class.selected]="selectedSet?.id === s.id"
+              [class.disabled]="busy"
+              (click)="selectSet(s.id)">
+              <div class="item-main">
+                <div class="item-name">{{ s.name || s.id }}</div>
+                <div class="item-meta">
+                  <span class="meta-id">{{ s.id }}</span>
+                  <ng-container *ngIf="s.description">
+                    <span class="meta-sep">·</span>
+                    <span class="meta-desc">{{ s.description | slice:0:70 }}{{ s.description.length > 70 ? '…' : '' }}</span>
+                  </ng-container>
+                </div>
+              </div>
+              <div class="item-badges">
+                <span class="badge" [ngClass]="'badge-' + s.type.toLowerCase()">
+                  {{ s.type === 'ITEMIZED' ? t('m010') : s.type === 'LOGICAL' ? t('m011') : s.type }}
+                </span>
+                <span class="badge" [ngClass]="'badge-ct-' + (CONTENT_TYPES[s.contentType]?.badge || 'bib')">
+                  {{ (CONTENT_TYPES[s.contentType]?.label || s.contentType) | appTranslate }}
+                </span>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+        <div *ngIf="totalPages > 1" class="pagination">
+          <button class="btn btn-ghost btn-sm" (click)="prevPage()" [disabled]="currentPage <= 1">◀</button>
+          <span class="page-info">{{ currentPage }} / {{ totalPages }}</span>
+          <button class="btn btn-ghost btn-sm" (click)="nextPage()" [disabled]="currentPage >= totalPages">▶</button>
+        </div>
+      </ng-template>
+    </div>
+  </section>
+
+  <!-- ══ STEP 2: Configuration ══ -->
+  <section class="card" *ngIf="selectedSet && workflowStep === 'report'">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="step-pill">2</span>
+        <h2 class="card-title">{{ 'm022' | appTranslate }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+
+      <div *ngIf="detectingFields" class="detection-status" role="status" aria-live="polite">
+        <span>{{ 'm572' | appTranslate }} {{ detectionProgress }}</span>
+        <button type="button" class="btn btn-danger btn-sm" (click)="cancelGeneration()">{{ 'm153' | appTranslate }}</button>
+      </div>
+      <fieldset class="report-controls" [disabled]="busy">
+      <!-- Report name -->
+      <div class="form-group form-group-inline">
+        <label class="form-label">{{ 'm023' | appTranslate }}</label>
+        <input type="text" class="input-text input-name" [(ngModel)]="reportName"
+          [placeholder]="'m024' | appTranslate">
+        <span class="help-text">{{ 'm025' | appTranslate }}</span>
+      </div>
+
+      <!-- MARC field builder -->
+      <div class="form-group">
+        <div class="fields-header">
+          <label class="form-label">{{ 'm026' | appTranslate }}</label>
+          <span class="fields-count" *ngIf="hasOutputColumns">
+            {{ 'm027' | appTranslate: { p0: (outputColumnCount + (comparisonEnabled ? 3 : 0) + (selectedSet.contentType === 'IEP' ? 1 : 0) + 3 + (includeNetworkZoneId ? 1 : 0) + (includeLeader ? 1 : 0)), p1: (outputFormat.toUpperCase()) } }}</span>
+        </div>
+
+        <!-- Templates -->
+        <div class="presets-row">
+          <span class="presets-label">{{ 'm623' | appTranslate }}</span>
+          <button *ngFor="let template of visibleInstitutionalTemplates" type="button" class="btn btn-chip"
+            [title]="t('m028') + ' ' + templateTitle(template) + (template.description?.trim() ? '\n' + template.description.trim() : '')" (click)="applyCustomTemplate(template)">
+            {{ templateTitle(template) }}
+          </button>
+          <span *ngIf="visibleTemplates.length" class="presets-label">{{ 'm624' | appTranslate }}</span>
+          <button *ngFor="let template of visibleTemplates" type="button" class="btn btn-chip btn-chip-custom"
+            [title]="t('m028') + ' ' + template.title + (template.description?.trim() ? '\n' + template.description.trim() : '')" (click)="applyCustomTemplate(template)">
+            {{ template.title }}
+          </button>
+        </div>
+        <div class="presets-help">{{ 'm029' | appTranslate }}</div>
+        <div *ngIf="templateReference" class="template-reference" role="status">
+          <strong>{{ 'm621' | appTranslate: { p0: templateReference.title } }}</strong>
+          <p>{{ templateReference.description }}</p>
+        </div>
+
+        <!-- Field table -->
+        <div class="fields-table">
+          <div class="fields-table-head">
+            <span class="col-order">{{ 'm426' | appTranslate }}</span>
+            <span></span>
+            <span class="col-tag">{{ 'm499' | appTranslate }}</span>
+            <span class="col-subs">{{ 'm030' | appTranslate }}</span>
+            <span class="col-acts"></span>
+          </div>
+          <ng-container *ngFor="let row of fieldRows; let i = index; let first = first; let last = last">
+            <div
+              class="fields-table-row"
+              [class.row-invalid]="isTagInvalid(row.tag)"
+              [class.row-warning]="fieldRowMessage(i) && !isTagInvalid(row.tag)"
+              [class.row-dragging]="draggedFieldRowIndex === i"
+              [class.row-drag-over]="fieldRowDropIndex === i"
+              (dragover)="allowFieldRowDrop($event)"
+              (dragenter)="markFieldRowDropTarget(i)"
+              (drop)="dropFieldRow(i, $event)">
+              <span class="row-order">{{ i + 1 }}</span>
+              <span class="row-handle" [title]="'m031' | appTranslate" draggable="true"
+                (dragstart)="startFieldRowDrag(i, $event)"
+                (dragend)="endFieldRowDrag()">⠿</span>
+              <input type="text" class="input-tag" [(ngModel)]="row.tag"
+                placeholder="245" maxlength="3"
+                [class.input-error]="isTagInvalid(row.tag)">
+              <input type="text" class="input-subs" [(ngModel)]="row.subfields"
+                [placeholder]="'m032' | appTranslate">
+              <div class="row-actions">
+                <button class="btn-icon-sm" (click)="moveRow(i, -1)" [disabled]="first" [title]="'m428' | appTranslate">▲</button>
+                <button class="btn-icon-sm" (click)="moveRow(i, 1)"  [disabled]="last"  [title]="'m429' | appTranslate">▼</button>
+                <button class="btn-icon-sm btn-del" (click)="removeFieldRow(i)"
+                  [disabled]="fieldRows.length === 1" [title]="'m430' | appTranslate">✕</button>
+              </div>
+            </div>
+            <div *ngIf="fieldRowMessage(i)" class="field-row-message">{{ fieldRowMessage(i) }}</div>
+          </ng-container>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-add-row" (click)="addFieldRow()">
+          {{ 'm033' | appTranslate }}</button>
+        <p class="help-text">{{ 'm564' | appTranslate }}</p>
+        <div *ngIf="hasWildcardFields || hasPreparedRecords" class="detection-actions">
+          <button *ngIf="hasWildcardFields" type="button" class="btn btn-secondary btn-sm" (click)="detectFields()" [disabled]="busy || !parsedSpecs.length || detectionBlocked" [title]="t('m595')" aria-describedby="detect-tags-help">
+            {{ 'm571' | appTranslate }}
+          </button>
+          <button *ngIf="hasPreparedRecords && hasWildcardFields" type="button" class="btn btn-ghost btn-sm" (click)="detectFields(true)" [disabled]="busy || detectionBlocked" aria-describedby="detect-tags-help">{{ 'm573' | appTranslate }}</button>
+          <button *ngIf="hasPreparedRecords" type="button" class="btn btn-ghost btn-sm" (click)="clearDetectedFields()" [disabled]="busy">{{ 'm574' | appTranslate }}</button>
+        </div>
+        <p *ngIf="hasWildcardFields" id="detect-tags-help" class="help-text">{{ 'm595' | appTranslate }}</p>
+        <p *ngIf="hasWildcardFields && detectionAdvice" class="help-text" [class.field-row-message]="detectionBlocked" role="status">{{ detectionAdvice }}</p>
+        <p *ngIf="detectionError && (hasWildcardFields || hasPreparedRecords)" class="field-row-message" role="alert">{{ detectionError }}</p>
+        <p *ngIf="hasPreparedRecords && hasWildcardFields && !hasDetectedColumns" class="help-text">{{ 'm587' | appTranslate }}</p>
+        <p *ngIf="hasPreparedRecords && !hasWildcardFields" class="help-text">{{ 'm581' | appTranslate }} {{ detectedAt | date:t('m196') }}. {{ 'm602' | appTranslate }}</p>
+        <div *ngIf="!hasWildcardFields && excludedFields.length" class="help-text">
+          {{ 'm594' | appTranslate }} <code>{{ excludedFields.join(', ') }}</code>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="selectAllDetectedColumns(true)">{{ 'm583' | appTranslate }}</button>
+        </div>
+        <section *ngIf="hasDetectedColumns && hasWildcardFields" class="detected-columns" [attr.aria-label]="'m593' | appTranslate">
+          <div class="detection-heading">
+            <strong>{{ 'm593' | appTranslate }}</strong>
+            <span>{{ 'm586' | appTranslate: {p0: detectedRecordCount, p1: outputSpecs.length} }}</span>
+          </div>
+          <p class="help-text">{{ 'm581' | appTranslate }} {{ detectedAt | date:t('m196') }}. {{ 'm582' | appTranslate }}</p>
+          <p class="help-text">{{ 'm603' | appTranslate }}</p>
+          <p *ngIf="detectionFailureCount" class="field-row-message">{{ 'm585' | appTranslate: {p0: detectionFailureCount} }}</p>
+          <div *ngIf="detectedColumns.length" class="detection-actions">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="selectAllDetectedColumns(true)">{{ 'm583' | appTranslate }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="selectAllDetectedColumns(false)">{{ 'm584' | appTranslate }}</button>
+          </div>
+          <div *ngIf="detectedColumns.length" class="table-scroll">
+            <table class="detection-table">
+              <thead><tr><th scope="col">{{ 'm575' | appTranslate }}</th><th scope="col">{{ 'm576' | appTranslate }}</th><th scope="col">{{ 'm577' | appTranslate }}</th><th scope="col">{{ 'm578' | appTranslate }}</th><th scope="col">{{ 'm579' | appTranslate }}</th></tr></thead>
+              <tbody><tr *ngFor="let column of detectedColumns">
+                <td><input type="checkbox" [checked]="isDetectedColumnSelected(column.label)" (change)="selectDetectedColumn(column.label, $any($event.target).checked)" [attr.aria-label]="t('m575') + ' ' + column.label"></td>
+                <th scope="row"><code>{{ column.label }}</code></th>
+                <td>{{ column.matched }} / {{ detectedRecordCount }}</td>
+                <td>{{ (detectedRecordCount ? 100 * column.matched / detectedRecordCount : 0) | number:'1.0-1' }}%</td>
+                <td class="detection-sample">{{ column.sample || '-' }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p *ngIf="!detectedColumns.length" class="help-text">{{ 'm580' | appTranslate }}</p>
+        </section>
+
+        <!-- CSV column preview -->
+        <div *ngIf="hasOutputColumns" class="specs-preview">
+          <span class="specs-preview-label">{{ 'm458' | appTranslate }}</span>
+          <span class="spec-chip spec-chip-fixed">MMS_ID</span>
+          <span class="spec-chip spec-chip-fixed">TIPUS</span>
+          <span class="spec-chip spec-chip-fixed">TITOL</span>
+          <span *ngIf="includeNetworkZoneId" class="spec-chip spec-chip-fixed">NZ_MMS_ID</span>
+          <span *ngIf="selectedSet.contentType === 'IEP'" class="spec-chip spec-chip-fixed">HOLDING_ID</span>
+          <span *ngIf="includeLeader" class="spec-chip spec-chip-fixed">LEADER</span>
+          <span *ngFor="let s of outputSpecs" class="spec-chip spec-chip-marc">{{ marc.specLabel(s) }}</span>
+          <span *ngFor="let col of validCalculatedColumns" class="spec-chip spec-chip-calc">{{ (col.label) | appTranslate }}</span>
+        </div>
+        <div *ngIf="!hasOutputColumns" class="specs-empty">
+          {{ 'm034' | appTranslate }}</div>
+      </div>
+
+      <div class="advanced-options">
+        <button type="button" class="advanced-toggle" (click)="showAdvanced = !showAdvanced" [attr.aria-expanded]="showAdvanced" aria-controls="report-advanced-options">
+          <span class="adv-arrow" aria-hidden="true">{{ showAdvanced ? '▼' : '▶' }}</span>
+          <span>{{ 'm098' | appTranslate }}</span>
+          <span class="options-summary" *ngIf="advancedSummary">{{ advancedSummary }}</span>
+        </button>
+        <div id="report-advanced-options" class="advanced-body" [hidden]="!showAdvanced">
+          <div class="form-group feature-block">
+            <div class="fields-header">
+              <button type="button" class="section-toggle" (click)="showCalculated = !showCalculated" [attr.aria-expanded]="showCalculated">{{ 'm035' | appTranslate: { p0: (showCalculated ? '▼' : '▶'), p1: (calculatedColumns.length) } }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="toggleCalculatedHelp()">
+                {{ showCalculatedHelp ? t('m036') : t('m037') }}
+              </button>
+            </div>
+
+            <div *ngIf="showCalculated && showCalculatedHelp" class="inline-help">
+              <div><strong>{{ 'm038' | appTranslate }}</strong> {{ 'm459' | appTranslate }} <code>245a</code>, <code>245$a</code>, <code>024$2</code> {{ 'm431' | appTranslate }} <code>008[7-10]</code>.</div>
+              <div><strong>{{ 'm498' | appTranslate }}</strong> <code>100a or 110a</code> {{ 'm039' | appTranslate }}</div>
+              <div><strong>{{ 'm040' | appTranslate }}</strong> <code>245a + " " + 245b</code> {{ 'm041' | appTranslate }}</div>
+              <div><strong>{{ 'm460' | appTranslate }}</strong> {{ 'm042' | appTranslate }} <code>008[7-10]</code> {{ 'm043' | appTranslate }}</div>
+            </div>
+
+            <div class="calc-table" *ngIf="showCalculated && calculatedColumns.length > 0">
+              <div class="calc-table-head">
+                <span class="col-order">{{ 'm426' | appTranslate }}</span>
+                <span class="col-calc-label">{{ 'm433' | appTranslate }}</span>
+                <span class="col-calc-expression">{{ 'm044' | appTranslate }}</span>
+                <span class="col-acts"></span>
+              </div>
+              <ng-container *ngFor="let col of calculatedColumns; let i = index; let first = first; let last = last">
+                <div class="calc-table-row" [class.row-warning]="calculatedColumnMessage(i)">
+                  <span class="row-order">{{ i + 1 }}</span>
+                  <input type="text" class="input-text" [(ngModel)]="col.label"
+                    [placeholder]="i === 0 ? t('m045') : t('m046')">
+                  <input type="text" class="input-text input-mono-lite" [(ngModel)]="col.expression"
+                    [placeholder]="i === 0 ? '008[7-10]' : t('m047')">
+                  <div class="row-actions">
+                    <button type="button" class="btn-icon-sm" (click)="moveCalculatedColumn(i, -1)" [disabled]="first" [title]="'m428' | appTranslate">▲</button>
+                    <button type="button" class="btn-icon-sm" (click)="moveCalculatedColumn(i, 1)" [disabled]="last" [title]="'m429' | appTranslate">▼</button>
+                    <button type="button" class="btn-icon-sm btn-del" (click)="removeCalculatedColumn(i)" [title]="'m430' | appTranslate">✕</button>
+                  </div>
+                </div>
+                <div *ngIf="calculatedColumnMessage(i)" class="field-row-message calc-message">{{ calculatedColumnMessage(i) }}</div>
+              </ng-container>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm btn-add-row" *ngIf="showCalculated" (click)="addCalculatedColumn()">
+              {{ 'm048' | appTranslate }}</button>
+          </div>
+
+          <div class="form-group feature-block">
+            <div class="fields-header">
+              <button type="button" class="section-toggle" (click)="showFilters = !showFilters" [attr.aria-expanded]="showFilters">{{ 'm049' | appTranslate: { p0: (showFilters ? '▼' : '▶'), p1: (activeFilters.length) } }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="toggleFilterHelp()">
+                {{ showFilterHelp ? t('m036') : t('m037') }}
+              </button>
+            </div>
+
+            <div *ngIf="showFilters && showFilterHelp" class="inline-help">
+              <div>{{ 'm050' | appTranslate }} <code>856</code> + <code>Existeix</code> {{ 'm461' | appTranslate }} <code>024</code> {{ 'm462' | appTranslate }} <code>2</code> + <code>No conté</code> + <code>doi</code>.</div>
+    <div>{{ 'm051' | appTranslate }}</div>
+              <div>{{ 'm052' | appTranslate }} <code>41</code> {{ 'm053' | appTranslate }} <code>#</code> {{ 'm431' | appTranslate }} <code>_</code>.</div>
+              <div>{{ 'm054' | appTranslate }} <code>008</code> {{ 'm055' | appTranslate }}</div>
+            </div>
+
+            <app-filter-builder *ngIf="showFilters" [(filters)]="filters" [(tree)]="filterTree" [rootJoin]="filterGroupsJoin" [validationMessage]="filterValidation"></app-filter-builder>
+          </div>
+
+          <p class="filter-description" *ngIf="activeFilters.length">{{ filterDescription }}</p>
+          <details class="feature-details" [open]="showAnalysis" (toggle)="showAnalysis = $event.target.open">
+            <summary>{{ 'm070' | appTranslate }}</summary>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="showAnalysisHelp = !showAnalysisHelp" [attr.aria-expanded]="showAnalysisHelp">{{ showAnalysisHelp ? t('m036') : t('m037') }}</button>
+            <div class="inline-help" *ngIf="showAnalysisHelp">
+              <p><strong>{{ 'm071' | appTranslate }}</strong> {{ 'm072' | appTranslate }} <code>008[7-10]</code> {{ 'm463' | appTranslate }} <code>264c</code> {{ 'm073' | appTranslate }}</p>
+              <p>{{ 'm553' | appTranslate }}</p>
+              <p><strong>{{ 'm074' | appTranslate }}</strong> {{ 'm075' | appTranslate }}</p>
+              <p><strong>{{ 'm076' | appTranslate }}</strong> {{ 'm077' | appTranslate }}</p>
+              <p><strong>{{ 'm078' | appTranslate }}</strong> {{ 'm079' | appTranslate }}</p>
+              <p><strong>{{ 'm464' | appTranslate }}</strong> {{ 'm080' | appTranslate }}</p>
+              <p>{{ 'm081' | appTranslate }}</p>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reportMode">{{ 'm082' | appTranslate }}</label>
+                <select id="reportMode" class="input-select" [(ngModel)]="reportMode">
+                  <option value="rows">{{ 'm083' | appTranslate }}</option><option value="unique">{{ 'm084' | appTranslate }}</option>
+                  <option value="frequency">{{ 'm085' | appTranslate }}</option><option value="duplicates">{{ 'm086' | appTranslate }}</option>
+                </select>
+              </div>
+              <div class="form-group" *ngIf="reportMode !== 'rows'">
+                <label class="form-label" for="analysisColumn">{{ 'm087' | appTranslate }}</label>
+                <select id="analysisColumn" class="input-select" [(ngModel)]="analysisColumn" (ngModelChange)="analysisField = valueHeaders[$event]">
+                  <option *ngFor="let label of valueHeaders; let i = index" [ngValue]="i">{{ label }}</option>
+                </select>
+                <span class="help-text">{{ 'm088' | appTranslate }}</span>
+              </div>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" [(ngModel)]="comparisonEnabled">{{ 'm089' | appTranslate }}</label>
+            <div class="form-row-2" *ngIf="comparisonEnabled">
+              <label class="form-group">{{ 'm090' | appTranslate }}<input class="input-text" [(ngModel)]="comparisonLeft" placeholder="008[7-10]"></label>
+              <label class="form-group">{{ 'm091' | appTranslate }}<input class="input-text" [(ngModel)]="comparisonRight" placeholder="264c"></label>
+              <label class="checkbox-label"><input type="checkbox" [(ngModel)]="differencesOnly">{{ 'm092' | appTranslate }}</label>
+              <span class="help-text">{{ 'm093' | appTranslate }}</span>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="form-group" *ngIf="selectedSet.contentType === 'IEP'">
+        <label class="form-label" for="holdingsMode">{{ 'm094' | appTranslate }}</label>
+        <select id="holdingsMode" class="input-select" [(ngModel)]="holdingsMode">
+          <option value="members">{{ 'm095' | appTranslate }}</option><option value="all">{{ 'm096' | appTranslate }}</option>
+        </select>
+        <span class="help-text">{{ 'm097' | appTranslate }}</span>
+      </div>
+
+      <!-- Export options -->
+      <div class="advanced-options">
+        <button type="button" class="advanced-toggle" (click)="showExportOptions = !showExportOptions" [attr.aria-expanded]="showExportOptions" aria-controls="report-export-options">
+          <span class="adv-arrow">{{ showExportOptions ? '▼' : '▶' }}</span>
+          <span>{{ 'm604' | appTranslate }}</span>
+          <span class="options-summary">{{ exportSummary }}</span></button>
+        <div id="report-export-options" class="advanced-body" [hidden]="!showExportOptions">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label">{{ 'm099' | appTranslate }}</label>
+              <select class="input-select" [(ngModel)]="outputFormat">
+                <option value="csv">{{ 'm100' | appTranslate }}</option>
+                <option value="tsv">{{ 'm101' | appTranslate }}</option>
+                <option value="txt">{{ 'm102' | appTranslate }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">{{ 'm103' | appTranslate }}</label>
+              <select class="input-select" [(ngModel)]="includeIndicators">
+                <option [ngValue]="false">{{ 'm104' | appTranslate }}</option>
+                <option [ngValue]="true">{{ 'm105' | appTranslate }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="report-max-rows">{{ 'm106' | appTranslate }}</label>
+              <input id="report-max-rows" type="number" class="input-text" [(ngModel)]="maxRowsPerFile" min="10" max="20000" step="1" required
+                [class.input-error]="!!fileRowLimitError" [attr.aria-invalid]="!!fileRowLimitError"
+                [attr.aria-describedby]="fileRowLimitError ? 'report-row-limit-help report-row-limit-error' : 'report-row-limit-help'">
+              <span id="report-row-limit-help" class="help-text">{{ 'm601' | appTranslate }}</span>
+              <span *ngIf="fileRowLimitError" id="report-row-limit-error" class="row-limit-error" role="alert">{{ fileRowLimitError }}</span>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">{{ 'm107' | appTranslate }}</label>
+              <input type="text" class="input-text" [(ngModel)]="subfieldSep" maxlength="10" [placeholder]="'m465' | appTranslate">
+              <span class="help-text">{{ 'm108' | appTranslate }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">{{ 'm109' | appTranslate }}</label>
+              <input type="text" class="input-text" [(ngModel)]="multiSep" maxlength="10">
+              <span class="help-text">{{ 'm110' | appTranslate }} <code>;</code> {{ 'm111' | appTranslate }}</span>
+            </div>
+          </div>
+          <div class="checkboxes-row">
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="skipEmptyRows">
+              <span>{{ 'm112' | appTranslate }}</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="includeLeader">
+              <span>{{ 'm113' | appTranslate }}</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="includeNetworkZoneId">
+              <span>{{ 'm114' | appTranslate }}</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="includeStats">
+              <span>{{ 'm115' | appTranslate }}</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-panel">
+        <button type="button" class="help-toggle" (click)="showHelp = !showHelp">
+          <span>{{ showHelp ? '▼' : '▶' }}</span>
+          {{ 'm126' | appTranslate }}</button>
+        <div class="help-body" *ngIf="showHelp">
+          <div>
+            <strong>{{ 'm127' | appTranslate }}</strong> {{ 'm128' | appTranslate }} <code>a$b</code> {{ 'm129' | appTranslate }}</div>
+          <div>
+            <strong>{{ 'm130' | appTranslate }}</strong> {{ 'm131' | appTranslate }} <code>001</code>, <code>005</code> {{ 'm466' | appTranslate }} <code>008</code>
+            {{ 'm132' | appTranslate }}</div>
+          <div>
+            <strong>{{ 'm467' | appTranslate }}</strong> {{ 'm133' | appTranslate }} <code>MMS_ID</code>, <code>TIPUS</code>,
+            <code>TITOL</code> {{ 'm134' | appTranslate }} <code>;</code>.
+          </div>
+          <div>
+            <strong>{{ 'm135' | appTranslate }}</strong> {{ 'm136' | appTranslate }} <code>NZ_MMS_ID</code> {{ 'm137' | appTranslate }} <code>originating_system_id</code> {{ 'm138' | appTranslate }} <code>035</code>.
+          </div>
+          <div>
+            <strong>{{ 'm468' | appTranslate }}</strong> {{ 'm139' | appTranslate }}</div>
+          <div>
+            <strong>{{ 'm140' | appTranslate }}</strong> {{ 'm141' | appTranslate }}</div>
+          <div>
+            <strong>{{ 'm469' | appTranslate }}</strong> {{ 'm142' | appTranslate }}</div>
+          <div>
+            <strong>SFTP:</strong> {{ 'm143' | appTranslate }}</div>
+        </div>
+      </div>
+
+      <div class="save-template-panel"><div><strong>{{ 'm144' | appTranslate }}</strong><span>{{ 'm145' | appTranslate }}</span></div>
+        <button type="button" class="btn btn-save-template" (click)="saveCurrentTemplate()" [disabled]="!!fileRowLimitError"><span aria-hidden="true">＋</span> {{ 'm146' | appTranslate }}</button></div>
+      <!-- ── Action buttons ── -->
+      <p *ngIf="!showAdvanced && fileRowLimitError" class="row-limit-error" role="alert">{{ fileRowLimitError }}</p>
+      <div class="form-actions">
+        <button *ngIf="generatedFiles.length === 0 || generating" type="button"
+          class="btn btn-primary btn-lg" (click)="openPreview()"
+          [disabled]="previewLoading || generating || !hasOutputColumns || !!fileRowLimitError">
+          <span *ngIf="previewLoading" class="spinner spinner-sm"></span>
+          <span *ngIf="!previewLoading">{{ 'm147' | appTranslate }}</span>
+          <span *ngIf="previewLoading">{{ 'm148' | appTranslate }}</span>
+        </button>
+        <button *ngIf="!requiresSftpForLargeSet" class="btn btn-ghost btn-lg" (click)="generateReport()"
+          [disabled]="generating || !selectedSet || !hasOutputColumns || requiresSftpForLargeSet || !!fileRowLimitError">
+          <span *ngIf="!generating">{{ generatedFiles.length > 0 ? t('m149') : t('m150') }}</span>
+          <span *ngIf="generating"><span class="spinner spinner-sm"></span> {{ 'm470' | appTranslate }}</span>
+        </button>
+        <button *ngIf="hasSftpConfig" class="btn btn-info btn-lg" (click)="generateReport(true)"
+          [disabled]="generating || !selectedSet || !hasOutputColumns || !!fileRowLimitError">
+          {{ generatedFiles.length > 0 ? t('m151') : t('m152') }}
+        </button>
+        <button *ngIf="generating" class="btn btn-danger" (click)="cancelGeneration()">{{ 'm153' | appTranslate }}</button>
+        <button *ngIf="hasDownloadableFiles && !generating" class="btn btn-primary btn-lg" (click)="downloadFiles()">
+          {{ 'm154' | appTranslate: { p0: (downloadableFiles.length), p1: (downloadableFiles.length > 1 ? 's' : '') } }}</button>
+        <button *ngIf="hasDownloadableFiles && !generating && !sftpUploading && hasSftpConfig"
+          class="btn btn-info" (click)="uploadToSftp()"
+          [disabled]="!hasSftpConfig">
+          <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M8 17H6a4 4 0 0 1-.7-7.94A7 7 0 0 1 19 8a4.5 4.5 0 0 1-1 9h-2"/><path d="M12 21V11m-4 4 4-4 4 4"/>
+          </svg>
+          {{ 'm155' | appTranslate }}</button>
+        <a *ngIf="hasDownloadableFiles && !generating && !sftpUploading && !hasSftpConfig && isAdmin"
+          class="btn btn-info" routerLink="/config">
+          {{ 'm156' | appTranslate }}</a>
+      </div>
+
+      <div *ngIf="hasDownloadableFiles && !generating && !hasSftpConfig && isAdmin" class="sftp-config-hint">
+        {{ 'm157' | appTranslate }}<a routerLink="/config" class="inline-link">{{ 'm158' | appTranslate }}</a>.
+      </div>
+
+      <p *ngIf="!isAdmin && !hasSftpConfig && !generating" class="sftp-config-hint">{{ 'm635' | appTranslate }}</p>
+
+      <div *ngIf="volumeAdvice && !generating" class="sftp-config-hint" [class.sftp-config-warning]="requiresSftpForLargeSet">
+        {{ volumeAdvice }}
+        <a *ngIf="requiresSftpForLargeSet && !hasSftpConfig && isAdmin" routerLink="/config" class="inline-link">{{ 'm158' | appTranslate }}</a>
+      </div>
+
+      <div *ngIf="hasResumeCheckpoint && !generating" class="sftp-config-hint">
+        {{ 'm160' | appTranslate: { p0: (resumeCheckpoint?.updatedAt | date:t('m159')), p1: (resumeCheckpoint?.nextIndex | number:'1.0-0':i18n.locale), p2: (resumeCheckpoint?.totalMembers | number:'1.0-0':i18n.locale) } }}<button type="button" class="btn btn-ghost btn-sm" (click)="generateReport(true, true)" [disabled]="!hasSftpConfig">
+          {{ 'm161' | appTranslate }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="clearResumeCheckpoint()">
+          {{ 'm162' | appTranslate }}</button>
+      </div>
+
+</fieldset>
+    </div>
+  </section>
+
+  <section class="card" *ngIf="workflowStep === 'results'">
+    <div class="card-header"><h2 class="card-title">{{ 'm471' | appTranslate }}</h2></div>
+    <div class="card-body">
+      <div class="form-actions">
+        <button *ngIf="generating" class="btn btn-danger" (click)="cancelGeneration()">{{ 'm472' | appTranslate }}</button>
+        <button *ngIf="!busy" class="btn btn-secondary" (click)="workflowStep = 'report'">{{ 'm163' | appTranslate }}</button>
+        <button *ngIf="hasDownloadableFiles && !busy" class="btn btn-primary" (click)="downloadFiles()">{{ 'm164' | appTranslate }}</button>
+        <button *ngIf="hasDownloadableFiles && hasSftpConfig && !busy" class="btn btn-info" (click)="uploadToSftp()">{{ 'm165' | appTranslate }}</button>
+        <button *ngIf="generationErrors.length && !busy" class="btn btn-secondary" (click)="retryFailedRecords()">{{ 'm166' | appTranslate: { p0: (generationErrors.length) } }}</button>
+        <button *ngIf="hasResumeCheckpoint && !busy" class="btn btn-info" (click)="generateReport(true, true)">{{ 'm167' | appTranslate }}</button>
+      </div>
+      <p class="help-text" *ngIf="generationErrors.length">{{ 'm168' | appTranslate }}</p>
+      <!-- ── Progress panel ── -->
+      <div *ngIf="generating || sftpUploading" class="progress-panel">
+        <div class="progress-panel-header">
+          <span class="progress-panel-title">
+            {{ generating && streamUploadMode ? t('m169') : (sftpUploading ? t('m170') : t('m171')) }}
+          </span>
+          <span class="progress-timer">⏱ {{ elapsedFormatted }}</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" [style.width.%]="progress"></div>
+        </div>
+        <div class="progress-details">
+          <span class="progress-pct">{{ progress }}%</span>
+          <span class="progress-label">{{ progressText }}</span>
+          <span *ngIf="statusText && statusText !== progressText" class="progress-status">{{ statusText }}</span>
+        </div>
+        <div class="progress-phase" *ngIf="phaseText">
+          <strong>{{ phaseText }}</strong>
+          <span *ngIf="phaseDetailText"> - {{ phaseDetailText }}</span>
+        </div>
+        <div *ngIf="generatedFiles.length > 0" class="progress-files-done">
+          {{ 'm172' | appTranslate: { p0: (generatedFiles.length), p1: (totalRowsWritten | number:'1.0-0':i18n.locale) } }}<span *ngIf="streamUploadMode"> {{ 'm173' | appTranslate: { p0: (streamUploadedCount | number:'1.0-0':i18n.locale) } }}</span>
+        </div>
+      </div>
+
+      <div *ngIf="generationSummary && !generating" class="summary-panel"
+        [class.summary-has-errors]="generationSummary.status !== 'complete'">
+        <div class="summary-header">
+          <div>
+            <div class="summary-title">{{ generationSummary.status === 'complete' ? t('m174') : generationSummary.status === 'with_errors' ? t('m175') : t('m176') }}</div>
+            <div class="summary-subtitle">
+              {{ generationSummary.setName }} - {{ generationSummary.contentType }} - {{ generationSummary.elapsed }}
+            </div>
+          </div>
+          <button *ngIf="generationErrors.length > 0" type="button" class="btn btn-ghost btn-sm"
+            (click)="downloadErrorReport()">
+            {{ 'm177' | appTranslate }}</button>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-metric">
+            <span>{{ 'm178' | appTranslate }}</span>
+            <strong>{{ generationSummary.expectedMembers | number:'1.0-0':i18n.locale }} / {{ generationSummary.recoveredMembers | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric">
+            <span>{{ 'm179' | appTranslate }}</span>
+            <strong>{{ generationSummary.processedRecords | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric">
+            <span>{{ 'm180' | appTranslate }}</span>
+            <strong>{{ generationSummary.writtenRows | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric">
+            <span>{{ 'm181' | appTranslate }}</span>
+            <strong>{{ generationSummary.skippedEmptyRows | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric">
+            <span>{{ 'm473' | appTranslate }}</span>
+            <strong>{{ generationSummary.filteredOutRows | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric" [class.metric-error]="generationSummary.errorCount > 0">
+            <span>{{ 'm182' | appTranslate }}</span>
+            <strong>{{ generationSummary.errorCount | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric">
+            <span>{{ 'm474' | appTranslate }}</span>
+            <strong>{{ generationSummary.fileCount | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric" *ngIf="generationSummary.sftp">
+            <span>{{ 'm183' | appTranslate }}</span>
+            <strong>{{ generationSummary.sftp.uploaded | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric" *ngIf="generationSummary.sftp">
+            <span>{{ 'm184' | appTranslate }}</span>
+            <strong>{{ generationSummary.sftp.failed | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+          <div class="summary-metric" *ngIf="generationSummary.sftp">
+            <span>{{ 'm185' | appTranslate }}</span>
+            <strong>{{ generationSummary.sftp.localPending | number:'1.0-0':i18n.locale }}</strong>
+          </div>
+        </div>
+        <div class="timings-grid" *ngIf="generationSummary.timings">
+          <span>{{ 'm475' | appTranslate }}<strong>{{ generationSummary.timings.members }}</strong></span>
+          <span>MARC: <strong>{{ generationSummary.timings.marc }}</strong></span>
+          <span>{{ 'm476' | appTranslate }}<strong>{{ generationSummary.timings.files }}</strong></span>
+          <span>SFTP: <strong>{{ generationSummary.timings.sftp }}</strong></span>
+          <span>{{ 'm503' | appTranslate }} <strong>{{ generationSummary.timings.total }}</strong></span>
+        </div>
+        <div *ngIf="failedUploadFiles.length > 0 && !generating && !sftpUploading" class="summary-actions">
+          <button type="button" class="btn btn-info btn-sm" (click)="retryFailedSftpUploads()" [disabled]="retryingSftp">
+            {{ 'm186' | appTranslate: { p0: (failedUploadFiles.length) } }}</button>
+        </div>
+        <div class="stats-panel" *ngIf="includeStats && generationSummary.stats && generationSummary.stats.length > 0">
+          <div class="stats-title">{{ 'm187' | appTranslate }}</div>
+          <div class="stats-table-wrap">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>{{ 'm433' | appTranslate }}</th>
+                  <th>{{ 'm188' | appTranslate }}</th>
+                  <th>%</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let stat of generationSummary.stats">
+                  <td class="mono">{{ (stat.label) | appTranslate }}</td>
+                  <td>{{ stat.matched | number:'1.0-0':i18n.locale }} / {{ stat.total | number:'1.0-0':i18n.locale }}</td>
+                  <td>
+                    <div class="stat-percent">
+                      <span class="stat-bar"><span [style.width.%]="stat.percent"></span></span>
+                      <strong>{{ stat.percent }}%</strong>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Log ── -->
+      <div *ngIf="logLines.length > 0" class="report-log">
+        <div class="log-header">
+          <span>{{ 'm189' | appTranslate }}</span>
+          <div class="log-actions">
+            <button class="btn btn-ghost btn-sm" type="button" (click)="logExpanded = !logExpanded">
+              {{ logExpanded ? t('m190') : t('m191') }}
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" (click)="clearLog()">{{ 'm477' | appTranslate }}</button>
+          </div>
+        </div>
+        <div *ngIf="!logExpanded" class="log-summary">{{ lastLogLine }}</div>
+        <pre *ngIf="logExpanded" class="log-content">{{ logText }}</pre>
+      </div>
+      <div class="files-results" *ngIf="generatedFiles.length">
+        <h3>{{ 'm192' | appTranslate }}</h3>
+        <p class="help-text">{{ 'm193' | appTranslate }}</p>
+        <div class="table-scroll"><table class="remote-files-table">
+          <thead><tr><th>{{ 'm423' | appTranslate }}</th><th>{{ 'm478' | appTranslate }}</th><th>{{ 'm424' | appTranslate }}</th><th>{{ 'm479' | appTranslate }}</th><th>{{ 'm480' | appTranslate }}</th></tr></thead>
+          <tbody><tr *ngFor="let file of generatedFiles">
+            <td class="mono">{{ file.name }}<small *ngIf="file.uploadError" class="file-error">{{ file.uploadError }}</small></td>
+            <td>{{ file.rows | number:'1.0-0':i18n.locale }}</td><td>{{ file.bytes / 1024 | number:'1.1-1':i18n.locale }} KB</td>
+            <td>{{ file.uploaded ? t('m488') : file.uploaded === false ? t('m489') : t('m490') }}</td>
+            <td><button type="button" class="btn btn-ghost btn-sm" [disabled]="busy || !file.content" (click)="downloadFile(file)">{{ 'm481' | appTranslate }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" *ngIf="file.content && hasSftpConfig" [disabled]="busy" (click)="retryFile(file)">{{ file.uploaded === false ? t('m491') : t('m492') }}</button></td>
+          </tr></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SFTP ══ -->
+  <section *ngIf="showSftpSection && workflowStep === 'results'" class="card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="step-pill">3</span>
+        <h2 class="card-title">{{ 'm194' | appTranslate }}</h2>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="sftp-dir-label">{{ 'm482' | appTranslate }} <code>{{ sftpDirectory }}</code> {{ 'm195' | appTranslate: { p0: (sftpFiles.length) } }}</p>
+      <table class="remote-files-table" *ngIf="sftpFiles.length > 0">
+        <thead><tr><th>{{ 'm423' | appTranslate }}</th><th>{{ 'm424' | appTranslate }}</th><th>{{ 'm425' | appTranslate }}</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let f of sftpFiles">
+            <td class="mono">{{ f.name }}</td>
+            <td>{{ f.size / 1024 | number:'1.1-1':i18n.locale }} KB</td>
+            <td>{{ f.modified ? (f.modified | date:t('m196')) : '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+<!-- ══ CSV preview modal ══ -->
+<div *ngIf="showPreview" class="modal-backdrop" (click)="closePreview()">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="preview-title" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="preview-title" class="modal-title">{{ previewTitle }}</h3>
+      <div class="modal-header-right">
+        <span class="modal-set-name">{{ selectedSet?.name }}</span>
+        <button class="btn-modal-close" [attr.aria-label]="t('m485')" (click)="closePreview()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <fieldset class="preview-controls" [disabled]="previewLoading">
+        <div class="preview-mode-buttons" role="group" [attr.aria-label]="t('m116')">
+          <button type="button" class="btn btn-ghost btn-sm" [class.preview-mode-active]="previewMode !== 'mms'" [attr.aria-pressed]="previewMode !== 'mms'" (click)="switchPreviewMode('members')">{{ 'm609' | appTranslate }}</button>
+          <button type="button" class="btn btn-ghost btn-sm" [class.preview-mode-active]="previewMode === 'mms'" [attr.aria-pressed]="previewMode === 'mms'" (click)="switchPreviewMode('mms')">{{ 'm610' | appTranslate }}</button>
+        </div>
+        <form *ngIf="previewMode === 'mms'" class="preview-id-form" (ngSubmit)="loadPreview()">
+          <label for="preview-record-id">{{ 'm121' | appTranslate }}</label>
+          <input id="preview-record-id" name="previewRecordId" class="input-text" [(ngModel)]="previewMmsId" [placeholder]="t('m121')">
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="!previewMmsId.trim()">{{ 'm611' | appTranslate }}</button>
+        </form>
+        <div *ngIf="previewMode !== 'mms'" class="preview-nav">
+          <ng-container *ngIf="previewMode === 'members'">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="loadPreviewFirstRecord()" [disabled]="!canPreviewPrevious">{{ 'm612' | appTranslate }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="loadPreviewPreviousRecord()" [disabled]="!canPreviewPrevious">{{ 'm483' | appTranslate }}</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="loadPreviewNextRecord()" [disabled]="!canPreviewNext">{{ 'm198' | appTranslate }}</button>
+          </ng-container>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="switchPreviewMode('withData')">{{ 'm614' | appTranslate }}</button>
+        </div>
+        <p *ngIf="previewMode !== 'mms'" class="help-text">{{ 'm615' | appTranslate: { p0: previewScanLimit } }}</p>
+      </fieldset>
+      <div *ngIf="previewLoading" class="loading" role="status"><span class="spinner"></span> {{ 'm197' | appTranslate }}</div>
+      <div *ngIf="previewError && !previewLoading" class="preview-error" role="alert">
+        ⚠ {{ previewError }}
+        <button type="button" class="btn btn-ghost btn-sm" (click)="loadPreview()">{{ 'm620' | appTranslate }}</button>
+      </div>
+      <div *ngIf="previewHasResult && !previewLoading && !previewError" class="preview-result-summary" role="status">
+        <span *ngIf="previewMode === 'members'">{{ previewRange }}</span>
+        <span *ngIf="previewMode === 'withData'">{{ 'm616' | appTranslate: { p0: previewScannedCount } }}</span>
+        <span *ngIf="previewMode === 'mms'">{{ 'm204' | appTranslate }}</span>
+        <strong>{{ 'm617' | appTranslate: { p0: previewRows.length } }}</strong>
+      </div>
+      <p *ngIf="previewHasResult && !previewLoading && !previewError && !previewRows.length" class="preview-empty" role="status">{{ (previewMode === 'members' && canPreviewNext ? 'm618' : 'm619') | appTranslate }}</p>
+      <div *ngIf="previewRows.length > 0" class="preview-table-wrap" [class.preview-table-loading]="previewLoading" [attr.aria-busy]="previewLoading">
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th *ngFor="let h of previewHeaders; let column = index" class="col-marc">{{ previewHeaderLabel(h, column) }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of previewRows" [class.row-empty]="isPreviewRowEmpty(row)">
+              <td *ngFor="let v of row.cells; let column = index" class="cell-value" [class.cell-empty]="!v">
+                <span *ngIf="v" [title]="previewCellValue(v, column)">{{ previewCellValue(v, column) | slice:0:80 }}{{ previewCellValue(v, column).length > 80 ? '…' : '' }}</span>
+                <span *ngIf="!v" class="empty-cell">-</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p *ngIf="previewHasResult && !previewLoading && !previewError" class="preview-counts">{{ 'm200' | appTranslate: { p0: (previewScannedCount), p1: (previewRejectedFilters), p2: (previewRejectedEmpty), p3: (previewFailed) } }}</p>
+      <p *ngIf="reportMode !== 'rows'" class="help-text preview-analysis-note">{{ 'm201' | appTranslate }}</p>
+      <div *ngIf="!previewLoading && previewRows.length > 0" class="preview-footer">
+        <span class="preview-footer-note">
+          <span *ngIf="previewMode === 'withData'">{{ 'm203' | appTranslate: { p0: (previewScannedCount) } }}</span>
+          <span *ngIf="previewMode === 'mms'">{{ 'm204' | appTranslate }}</span>
+          {{ 'm206' | appTranslate: { p0: (subfieldSep || t('m465')), p1: (multiSep || ';') } }}<span *ngIf="includeIndicators"> {{ 'm207' | appTranslate }}</span>.
+        </span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" (click)="closePreview()">{{ 'm485' | appTranslate }}</button>
+      <button *ngIf="!requiresSftpForLargeSet" class="btn btn-primary" [disabled]="previewLoading || !!previewError || !previewHasResult" (click)="closePreview(); generateReport()">
+        {{ 'm208' | appTranslate }}</button>
+      <button *ngIf="requiresSftpForLargeSet" class="btn btn-primary" [disabled]="previewLoading || !!previewError || !previewHasResult || !hasSftpConfig" (click)="closePreview(); generateReport(true)">
+        {{ 'm152' | appTranslate }}</button>
+    </div>
+  </div>
+</div>
